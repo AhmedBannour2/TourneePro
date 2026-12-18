@@ -16,6 +16,8 @@ const KEYS = {
   connectedEmail: 'google.connected_email',
   sheet1Url: 'sheets.url_1',
   sheet2Url: 'sheets.url_2',
+  bringgUrl1: 'bringg.url_1',
+  bringgUrl2: 'bringg.url_2',
   exportSheetId: 'sheets.export_sheet_id',
 } as const;
 
@@ -92,6 +94,8 @@ export class GoogleSheetsService {
       KEYS.connectedEmail,
       KEYS.sheet1Url,
       KEYS.sheet2Url,
+      KEYS.bringgUrl1,
+      KEYS.bringgUrl2,
     ]);
 
     return {
@@ -99,6 +103,8 @@ export class GoogleSheetsService {
       email: cfg[KEYS.connectedEmail] ?? null,
       sheet1Url: cfg[KEYS.sheet1Url] ?? null,
       sheet2Url: cfg[KEYS.sheet2Url] ?? null,
+      bringgUrl1: cfg[KEYS.bringgUrl1] ?? null,
+      bringgUrl2: cfg[KEYS.bringgUrl2] ?? null,
     };
   }
 
@@ -111,6 +117,44 @@ export class GoogleSheetsService {
   async saveSheetUrls(url1: string, url2: string): Promise<void> {
     await this.systemConfig.set(KEYS.sheet1Url, url1.trim());
     await this.systemConfig.set(KEYS.sheet2Url, url2.trim());
+  }
+
+  /**
+   * Authenticated Sheets API client plus the configured workbook ids (Garonor, Alfortville),
+   * for other modules (NPS) that read extra tabs from the same Boulanger workbooks.
+   */
+  async getWorkbooks() {
+    return this.workbooksFor(KEYS.sheet1Url, KEYS.sheet2Url);
+  }
+
+  /** The two daily "Monitoring Satis Bringg" Google Sheets (F164, F166). */
+  async getBringgWorkbooks() {
+    return this.workbooksFor(KEYS.bringgUrl1, KEYS.bringgUrl2);
+  }
+
+  async saveBringgUrls(url1: string, url2: string): Promise<void> {
+    await this.systemConfig.set(KEYS.bringgUrl1, (url1 ?? '').trim());
+    await this.systemConfig.set(KEYS.bringgUrl2, (url2 ?? '').trim());
+  }
+
+  private async workbooksFor(...keys: string[]) {
+    const refreshToken = await this.systemConfig.get(KEYS.refreshToken);
+    if (!refreshToken) {
+      throw new ServiceUnavailableException(
+        'Google account not connected. Go to Settings → Google Sheets to connect.',
+      );
+    }
+    const urls: string[] = [];
+    for (const k of keys) {
+      const u = await this.systemConfig.get(k);
+      if (u) urls.push(u);
+    }
+    const client = this.createOAuthClient();
+    client.setCredentials({ refresh_token: refreshToken });
+    return {
+      sheetsApi: google.sheets({ version: 'v4', auth: client }),
+      spreadsheetIds: urls.map((u) => this.extractSheetId(u)).filter(Boolean) as string[],
+    };
   }
 
   // ── Sync ────────────────────────────────────────────────────────────────────

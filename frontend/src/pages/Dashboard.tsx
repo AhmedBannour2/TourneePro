@@ -3,13 +3,12 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { Truck, AlertCircle, Users, Upload, Package, UserX, Recycle, TrendingUp } from 'lucide-react';
+import { NpsSection } from '@/components/dashboard/NpsSection';
+import { Truck, Users, Package, UserX, Recycle, TrendingUp } from 'lucide-react';
 
 interface DashboardStats {
   toursToday: number;
-  unassigned: number;
   activeEmployees: number;
-  importErrors: number;
 }
 
 interface ReportTotals {
@@ -44,9 +43,7 @@ export default function Dashboard() {
     // Default to 0 values while loading or on error
     placeholderData: {
       toursToday: 0,
-      unassigned: 0,
       activeEmployees: 0,
-      importErrors: 0,
     },
   });
 
@@ -65,25 +62,11 @@ export default function Dashboard() {
       bgColor: 'bg-blue-50',
     },
     {
-      title: 'Unassigned',
-      value: stats?.unassigned ?? 0,
-      icon: AlertCircle,
-      color: 'text-orange-600',
-      bgColor: 'bg-orange-50',
-    },
-    {
       title: 'Active Employees',
       value: stats?.activeEmployees ?? 0,
       icon: Users,
       color: 'text-green-600',
       bgColor: 'bg-green-50',
-    },
-    {
-      title: 'Import Errors',
-      value: stats?.importErrors ?? 0,
-      icon: Upload,
-      color: 'text-red-600',
-      bgColor: 'bg-red-50',
     },
   ];
 
@@ -97,8 +80,8 @@ export default function Dashboard() {
         </div>
       )}
 
-      {/* Stat cards — 2 columns on mobile, 4 on desktop */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      {/* Stat cards */}
+      <div className="grid grid-cols-2 gap-3">
         {statCards.map((stat) => {
           const Icon = stat.icon;
           return (
@@ -142,36 +125,53 @@ export default function Dashboard() {
               <p className="text-xs text-gray-500">{report.confirmedTours} tournée(s) confirmée(s)</p>
               <ReportTotalsRow totals={report.global} />
               {report.byPlatform.length > 1 && (
-                <div className="space-y-2">
-                  {report.byPlatform.map((p) => (
-                    <div key={p.platformId}>
-                      <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">{p.platformName}</p>
-                      <ReportTotalsRow totals={p} compact />
-                    </div>
-                  ))}
-                </div>
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-xs text-gray-500">
+                      <th className="text-left font-medium pb-1.5">Plateforme</th>
+                      <th className="text-right font-medium pb-1.5 pl-3">Livrés</th>
+                      <th className="text-right font-medium pb-1.5 pl-3">Absents</th>
+                      <th className="text-right font-medium pb-1.5 pl-3">D3E</th>
+                      <th className="text-right font-medium pb-1.5">Taux</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {report.byPlatform.map((p) => (
+                      <tr key={p.platformId}>
+                        <td className="py-2 pr-2 font-medium text-gray-800">{p.platformName}</td>
+                        <td className="py-2 pl-3 text-right">{p.delivered}</td>
+                        <td className={`py-2 pl-3 text-right ${p.absent ? 'text-orange-700' : 'text-gray-300'}`}>{p.absent}</td>
+                        <td className="py-2 pl-3 text-right">{p.d3e}</td>
+                        <td className="py-2 pl-2 text-right">
+                          <span className={`inline-block rounded-md px-1.5 py-0.5 text-xs font-semibold ${rateTone(p.deliveryRate)}`}>
+                            {p.deliveryRate}%
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               )}
             </>
           )}
         </CardContent>
       </Card>
 
-      {/* Welcome */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base md:text-lg">Bienvenue sur TourneePro</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-gray-600">
-            Plateforme de gestion logistique STP. Utilisez la navigation pour accéder aux différentes sections.
-          </p>
-        </CardContent>
-      </Card>
+      {/* Customer satisfaction (Boulanger NPS) */}
+      <NpsSection />
+
     </div>
   );
 }
 
-function ReportTotalsRow({ totals, compact }: { totals: ReportTotals; compact?: boolean }) {
+/** Delivery rate colour: 98 %+ green, 95 %+ neutral, below amber. */
+function rateTone(rate: number) {
+  if (rate >= 98) return 'bg-green-50 text-green-800';
+  if (rate >= 95) return 'bg-gray-100 text-gray-800';
+  return 'bg-amber-50 text-amber-800';
+}
+
+function ReportTotalsRow({ totals }: { totals: ReportTotals }) {
   const items = [
     { label: 'Livrés', value: totals.delivered, icon: Package, color: 'text-green-700', bg: 'bg-green-50' },
     { label: 'Absents', value: totals.absent, icon: UserX, color: 'text-orange-700', bg: 'bg-orange-50' },
@@ -183,7 +183,7 @@ function ReportTotalsRow({ totals, compact }: { totals: ReportTotals; compact?: 
       {items.map((item) => {
         const Icon = item.icon;
         return (
-          <div key={item.label} className={`rounded-lg p-3 ${compact ? '' : item.bg}`}>
+          <div key={item.label} className={`rounded-lg p-3 ${item.bg}`}>
             <div className="flex items-center justify-between mb-1">
               <p className="text-xs font-medium text-gray-500">{item.label}</p>
               <Icon className={`h-3.5 w-3.5 ${item.color}`} />

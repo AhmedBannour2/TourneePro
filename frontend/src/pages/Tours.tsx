@@ -29,6 +29,10 @@ function SyncButton() {
       queryClient.invalidateQueries({ queryKey: ['tours-history'] });
       const msg = `${data.created} ajoutées · ${data.updated} mises à jour`;
       success(`Synchronisation terminée — ${msg}`);
+      // Same workbooks also hold the NPS ranking tab: refresh it in the background.
+      api.post('/nps/sync')
+        .then(() => queryClient.invalidateQueries({ queryKey: ['nps-summary'] }))
+        .catch(() => {});
     },
     onError: (err: any) => showError(err?.response?.data?.message || 'Erreur de synchronisation'),
   });

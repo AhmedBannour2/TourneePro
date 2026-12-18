@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import {
-  Truck, Users, Clock, MapPin, Calendar, ChevronRight, Package, Phone,
+  Truck, Users, Clock, ChevronRight, Package, Phone,
   ClipboardCheck, CheckCircle2, AlertTriangle, Camera, X, Loader2,
 } from 'lucide-react';
 import { api } from '@/lib/api';
@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { TeamRanking } from '@/components/dashboard/TeamRanking';
 
 interface PendingInspection {
   id: string;
@@ -528,104 +529,8 @@ export default function EmployeeDashboard() {
         </div>
       )}
 
-      {/* History */}
-      {data && data.history.length > 0 && (
-        <div className="space-y-4">
-          <h2 className="text-lg font-semibold text-gray-700 flex items-center gap-2">
-            <Calendar className="w-5 h-5 text-gray-400" />
-            Historique des 30 derniers jours
-          </h2>
-          <Card className="p-0 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-gray-50 border-b">
-                  <tr className="text-left">
-                    <th className="px-4 py-3 font-medium text-gray-600">Date</th>
-                    <th className="px-4 py-3 font-medium text-gray-600">Tour</th>
-                    <th className="px-4 py-3 font-medium text-gray-600">Platform</th>
-                    <th className="px-4 py-3 font-medium text-gray-600">Quai</th>
-                    <th className="px-4 py-3 font-medium text-gray-600">Horaire</th>
-                    <th className="px-4 py-3 font-medium text-gray-600">Équipier</th>
-                    <th className="px-4 py-3 font-medium text-gray-600">Camion</th>
-                    <th className="px-4 py-3 font-medium text-gray-600">Statut</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.history.map((a) => (
-                    <tr key={a.id} className="border-b last:border-0 hover:bg-gray-50">
-                      <td className="px-4 py-3 whitespace-nowrap text-gray-700">
-                        {new Date(a.date).toLocaleDateString('fr-FR', {
-                          weekday: 'short',
-                          day: '2-digit',
-                          month: '2-digit',
-                        })}
-                      </td>
-                      <td className="px-4 py-3 font-semibold">{a.tourCode}</td>
-                      <td className="px-4 py-3">{a.platform}</td>
-                      <td className="px-4 py-3">
-                        {a.quai ? (
-                          <div className="flex items-center gap-1">
-                            <MapPin className="w-3 h-3 text-gray-400" />
-                            {a.quai}
-                          </div>
-                        ) : (
-                          <span className="text-gray-400">—</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        {a.horaire ? (
-                          <div className="flex items-center gap-1">
-                            <Clock className="w-3 h-3 text-gray-400" />
-                            {a.horaire}
-                          </div>
-                        ) : (
-                          <span className="text-gray-400">—</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        {a.partner ? (
-                          <div>
-                            <div className="flex items-center gap-1">
-                              <Users className="w-3 h-3 text-gray-400 shrink-0" />
-                              <span>{a.partner.name}</span>
-                            </div>
-                            {a.partner.phone && (
-                              <a
-                                href={`tel:${a.partner.phone}`}
-                                className="flex items-center gap-1 mt-0.5 text-indigo-600 hover:text-indigo-800 text-xs transition-colors"
-                              >
-                                <Phone className="w-3 h-3" />
-                                {a.partner.phone}
-                              </a>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-gray-400">—</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-xs">
-                        {a.truck?.immatriculation ?? <span className="text-gray-400">—</span>}
-                      </td>
-                      <td className="px-4 py-3">
-                        <Badge className={`text-xs ${statusColor(a.status)}`}>
-                          {a.status}
-                        </Badge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-        </div>
-      )}
-
-      {data && data.upcoming.length === 0 && data.history.length === 0 && (
-        <Card className="p-12 text-center">
-          <Package className="w-12 h-12 mx-auto mb-3 opacity-20" />
-          <p className="text-gray-500">Aucune tournée dans votre historique.</p>
-        </Card>
-      )}
+      {/* Customer satisfaction: month NPS + driver ranking, seen by every employee */}
+      <TeamRanking />
 
       {inspectingId && (
         <InspectionModal

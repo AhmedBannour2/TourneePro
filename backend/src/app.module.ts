@@ -18,6 +18,7 @@ import { SystemConfigModule } from './system-config/system-config.module';
 import { GoogleSheetsModule } from './google-sheets/google-sheets.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { CloudinaryModule } from './cloudinary/cloudinary.module';
+import { NpsModule } from './nps/nps.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { CloudinaryModule } from './cloudinary/cloudinary.module';
     SystemConfigModule,
     GoogleSheetsModule,
     NotificationsModule,
+    NpsModule,
   ],
   controllers: [],
   providers: [

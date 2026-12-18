@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { MyStats } from '@/components/dashboard/NpsSection';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
@@ -136,6 +137,10 @@ function GoogleSheetsCard() {
   const [sheet1, setSheet1] = useState('');
   const [sheet2, setSheet2] = useState('');
   const [urlMsg, setUrlMsg] = useState({ ok: false, msg: '' });
+  // null = not edited yet: show the saved link.
+  const [bringg1Edit, setBringg1] = useState<string | null>(null);
+  const [bringg2Edit, setBringg2] = useState<string | null>(null);
+  const [bringgMsg, setBringgMsg] = useState({ ok: false, msg: '' });
   const [callbackMsg, setCallbackMsg] = useState({ ok: false, msg: '' });
 
   // Read ?google=connected|error query params set by the OAuth callback redirect
@@ -157,6 +162,7 @@ function GoogleSheetsCard() {
 
   const { data: status, isLoading } = useQuery<{
     connected: boolean; email: string | null; sheet1Url: string | null; sheet2Url: string | null;
+    bringgUrl1: string | null; bringgUrl2: string | null;
   }>({
     queryKey: ['google-status'],
     queryFn: () => api.get('/settings/google/status').then((r) => r.data),
@@ -167,6 +173,43 @@ function GoogleSheetsCard() {
     if (status?.sheet1Url) setSheet1(status.sheet1Url);
     if (status?.sheet2Url) setSheet2(status.sheet2Url);
   }, [status?.sheet1Url, status?.sheet2Url]);
+
+  const bringg1 = bringg1Edit ?? status?.bringgUrl1 ?? '';
+  const bringg2 = bringg2Edit ?? status?.bringgUrl2 ?? '';
+
+  const apiError = (err: unknown) =>
+    (err as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Erreur.';
+
+  const saveBringgMutation = useMutation({
+    mutationFn: () => api.patch('/settings/google/bringg-sheets', { url1: bringg1, url2: bringg2 }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['google-status'] });
+      setBringgMsg({ ok: true, msg: 'Liens Bringg enregistrés. Lecture automatique toutes les heures de 14h à 19h.' });
+    },
+    onError: (err: unknown) => setBringgMsg({ ok: false, msg: apiError(err) }),
+  });
+
+  const readBringgMutation = useMutation({
+    mutationFn: () =>
+      api
+        .post<{
+          platforms: { platform: string; date: string; tours: number; ratings: number; clients: number }[];
+          errors: string[];
+        }>('/nps/bringg/sync')
+        .then((r) => r.data),
+    onSuccess: (d) => {
+      queryClient.invalidateQueries({ queryKey: ['nps-summary'] });
+      const day = (iso: string) => iso.split('-').reverse().join('/');
+      const ok = d.platforms.map(
+        (p) => `${p.platform} ${day(p.date)} : ${p.tours} tournées STP, ${p.ratings} notes / ${p.clients} clients`,
+      );
+      setBringgMsg({
+        ok: d.errors.length === 0 && ok.length > 0,
+        msg: [...ok, ...d.errors.map((e) => `Erreur : ${e}`)].join(' · ') || 'Aucun lien Bringg enregistré.',
+      });
+    },
+    onError: (err: unknown) => setBringgMsg({ ok: false, msg: apiError(err) }),
+  });
 
   const disconnectMutation = useMutation({
     mutationFn: () => api.delete('/settings/google/disconnect'),
@@ -269,6 +312,57 @@ function GoogleSheetsCard() {
         >
           {saveUrlsMutation.isPending ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Enregistrement…</> : 'Enregistrer les liens'}
         </Button>
+      </div>
+
+      {/* Monitoring Bringg sheets — read automatically */}
+      <div className="space-y-2 sm:space-y-3 pt-2 sm:pt-3 border-t">
+        <h3 className="text-xs sm:text-sm font-medium text-gray-700 flex items-center gap-1.5">
+          <Link className="w-3.5 h-3.5 text-gray-400" /> Monitoring Bringg (notes du jour)
+        </h3>
+        <p className="text-xs text-gray-500">
+          Ces feuilles ne montrent que la journée en cours : TourneePro les lit tout seul toutes les
+          heures de 14h à 19h, même si personne n'ouvre l'application.
+        </p>
+        <div className="space-y-2">
+          <div className="space-y-1">
+            <Label className="text-xs">Monitoring Bringg F164 (Garonor)</Label>
+            <Input
+              placeholder="https://docs.google.com/spreadsheets/d/..."
+              value={bringg1}
+              onChange={(e) => setBringg1(e.target.value)}
+              className="text-xs"
+            />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs">Monitoring Bringg F166 (Alfortville)</Label>
+            <Input
+              placeholder="https://docs.google.com/spreadsheets/d/..."
+              value={bringg2}
+              onChange={(e) => setBringg2(e.target.value)}
+              className="text-xs"
+            />
+          </div>
+        </div>
+        <Feedback ok={bringgMsg.ok} msg={bringgMsg.msg} />
+        <div className="flex flex-col sm:flex-row gap-2">
+          <Button
+            size="sm"
+            onClick={() => { setBringgMsg({ ok: false, msg: '' }); saveBringgMutation.mutate(); }}
+            disabled={saveBringgMutation.isPending || (!bringg1 && !bringg2)}
+            className="w-full sm:w-auto text-xs"
+          >
+            {saveBringgMutation.isPending ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Enregistrement…</> : 'Enregistrer les liens Bringg'}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => { setBringgMsg({ ok: false, msg: '' }); readBringgMutation.mutate(); }}
+            disabled={readBringgMutation.isPending || !status?.connected || (!status?.bringgUrl1 && !status?.bringgUrl2)}
+            className="w-full sm:w-auto text-xs"
+          >
+            {readBringgMutation.isPending ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Lecture…</> : 'Lire maintenant'}
+          </Button>
+        </div>
       </div>
     </Card>
   );
@@ -562,6 +656,210 @@ function ImportCard() {
   );
 }
 
+// ── NPS answers import (monthly NPS .xlsx / "Mes réponses" PDF) ────────────────
+
+function NpsImportCard() {
+  const queryClient = useQueryClient();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [platform, setPlatform] = useState<'GARONOR' | 'F166'>('F166');
+  const [msg, setMsg] = useState({ ok: false, msg: '' });
+
+  const upload = useMutation({
+    mutationFn: async (file: File) => {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('platform', platform);
+      const r = await api.post<{
+        platform: string; found: number; created: number; alreadyImported: number; from: string; to: string;
+      }>('/nps/import', fd, { headers: { 'Content-Type': undefined } });
+      return r.data;
+    },
+    onSuccess: (d) => {
+      queryClient.invalidateQueries({ queryKey: ['nps-summary'] });
+      const fr = (iso: string) => iso.split('-').reverse().join('/');
+      setMsg({
+        ok: true,
+        msg: `${d.platform} : ${d.found} réponses STP lues (${fr(d.from)} → ${fr(d.to)}), ${d.created} ajoutées, ${d.alreadyImported} déjà présentes.`,
+      });
+    },
+    onError: (err: any) =>
+      setMsg({ ok: false, msg: err?.response?.data?.message || 'Erreur lors de l\'import.' }),
+  });
+
+  const handleFile = (file: File) => {
+    if (!/\.(xlsx|pdf)$/i.test(file.name)) {
+      setMsg({ ok: false, msg: 'Seuls les fichiers .xlsx ou .pdf sont acceptés.' });
+      return;
+    }
+    // Guess the platform from the file name when it says so (e.g. "... NPS F166.xlsx").
+    if (/f166|alfortville/i.test(file.name) && platform !== 'F166') {
+      setMsg({ ok: false, msg: 'Ce fichier semble être celui d\'Alfortville : choisissez Alfortville.' });
+      return;
+    }
+    setMsg({ ok: false, msg: '' });
+    upload.mutate(file);
+  };
+
+  return (
+    <Card className="p-4 sm:p-6 space-y-3 sm:space-y-4">
+      <div className="flex items-center gap-2">
+        <FileSpreadsheet className="w-4 sm:w-5 h-4 sm:h-5 text-gray-500" />
+        <h2 className="font-semibold text-gray-800 text-sm sm:text-base">Réponses NPS clients</h2>
+      </div>
+      <p className="text-xs text-gray-500">
+        Alfortville : fichier mensuel « … NPS F166.xlsx ». Garonor : export « Mes réponses NPS » (PDF).
+        Seules les réponses STP sont gardées ; réimporter un fichier ne crée pas de doublons.
+      </p>
+
+      <div className="flex items-center gap-2">
+        <Label className="text-xs text-gray-600">Plateforme</Label>
+        <Select value={platform} onValueChange={(v) => setPlatform(v as 'GARONOR' | 'F166')}>
+          <SelectTrigger className="w-44 h-8 text-sm">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="F166">Alfortville (F166)</SelectItem>
+            <SelectItem value="GARONOR">Garonor (F164)</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      <div
+        onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+        onDragLeave={(e) => { e.preventDefault(); setIsDragging(false); }}
+        onDrop={(e) => {
+          e.preventDefault();
+          setIsDragging(false);
+          const f = e.dataTransfer.files[0];
+          if (f) handleFile(f);
+        }}
+        onClick={() => inputRef.current?.click()}
+        className={`border-2 border-dashed rounded-lg p-4 sm:p-6 text-center cursor-pointer transition-colors ${
+          isDragging ? 'border-blue-400 bg-blue-50' : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
+        }`}
+      >
+        <Upload className="w-6 h-6 mx-auto mb-2 text-gray-400" />
+        <p className="text-xs sm:text-sm text-gray-600">Glisser le fichier NPS ici</p>
+        <p className="text-xs text-gray-400 mt-1">ou cliquer pour choisir (.xlsx, .pdf)</p>
+        <input
+          ref={inputRef}
+          type="file"
+          accept=".xlsx,.pdf"
+          className="hidden"
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ''; }}
+        />
+      </div>
+
+      {upload.isPending && (
+        <div className="flex items-center gap-2 text-xs sm:text-sm text-blue-600">
+          <Loader2 className="w-4 h-4 animate-spin" /> Lecture du fichier…
+        </div>
+      )}
+      <Feedback ok={msg.ok} msg={msg.msg} />
+    </Card>
+  );
+}
+
+interface BringgImportResult {
+  platform: string;
+  date: string;
+  tours: number;
+  clients: number;
+  ratings: number;
+  created: number;
+  alreadyImported: number;
+}
+
+/** Daily "Monitoring Satis Bringg F164 / F166" files: both can be dropped at once. */
+function BringgImportCard() {
+  const queryClient = useQueryClient();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [lines, setLines] = useState<{ ok: boolean; msg: string }[]>([]);
+
+  const handleFiles = async (files: File[]) => {
+    if (!files.length) return;
+    setBusy(true);
+    const out: { ok: boolean; msg: string }[] = [];
+    for (const file of files) {
+      if (!/\.xlsx$/i.test(file.name)) {
+        out.push({ ok: false, msg: `${file.name} : seuls les fichiers .xlsx sont acceptés.` });
+        continue;
+      }
+      try {
+        const fd = new FormData();
+        fd.append('file', file);
+        const { data: d } = await api.post<BringgImportResult>('/nps/bringg', fd, {
+          headers: { 'Content-Type': undefined },
+        });
+        const day = d.date.split('-').reverse().join('/');
+        out.push({
+          ok: true,
+          msg: d.tours
+            ? `${d.platform} ${day} : ${d.tours} tournées STP, ${d.ratings} notes pour ${d.clients} clients (${d.created} nouvelles, ${d.alreadyImported} déjà présentes).`
+            : `${d.platform} ${day} : aucune tournée STP ce jour-là.`,
+        });
+      } catch (err) {
+        const message = (err as { response?: { data?: { message?: string } } })?.response?.data
+          ?.message;
+        out.push({ ok: false, msg: `${file.name} : ${message || "erreur lors de l'import."}` });
+      }
+    }
+    setLines(out);
+    setBusy(false);
+    queryClient.invalidateQueries({ queryKey: ['nps-summary'] });
+  };
+
+  return (
+    <Card className="p-4 sm:p-6 space-y-3 sm:space-y-4">
+      <div className="flex items-center gap-2">
+        <FileSpreadsheet className="w-4 sm:w-5 h-4 sm:h-5 text-gray-500" />
+        <h2 className="font-semibold text-gray-800 text-sm sm:text-base">Notes Bringg du jour</h2>
+      </div>
+      <p className="text-xs text-gray-500">
+        Fichiers « Monitoring Satis Bringg F164 / F166 » (vous pouvez déposer les deux). La plateforme et la
+        date sont lues dans le fichier. Seules les tournées STP sont gardées ; réimporter un fichier du même
+        jour met à jour le nombre de clients sans créer de doublons.
+      </p>
+
+      <div
+        onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
+        onDragLeave={(e) => { e.preventDefault(); setIsDragging(false); }}
+        onDrop={(e) => {
+          e.preventDefault();
+          setIsDragging(false);
+          handleFiles([...e.dataTransfer.files]);
+        }}
+        onClick={() => inputRef.current?.click()}
+        className={`border-2 border-dashed rounded-lg p-4 sm:p-6 text-center cursor-pointer transition-colors ${
+          isDragging ? 'border-blue-400 bg-blue-50' : 'border-gray-200 hover:border-gray-300 hover:bg-gray-50'
+        }`}
+      >
+        <Upload className="w-6 h-6 mx-auto mb-2 text-gray-400" />
+        <p className="text-xs sm:text-sm text-gray-600">Glisser les fichiers Monitoring Bringg ici</p>
+        <p className="text-xs text-gray-400 mt-1">ou cliquer pour choisir (.xlsx, plusieurs à la fois)</p>
+        <input
+          ref={inputRef}
+          type="file"
+          accept=".xlsx"
+          multiple
+          className="hidden"
+          onChange={(e) => { handleFiles([...(e.target.files ?? [])]); e.target.value = ''; }}
+        />
+      </div>
+
+      {busy && (
+        <div className="flex items-center gap-2 text-xs sm:text-sm text-blue-600">
+          <Loader2 className="w-4 h-4 animate-spin" /> Lecture des fichiers…
+        </div>
+      )}
+      {lines.map((l, i) => <Feedback key={i} ok={l.ok} msg={l.msg} />)}
+    </Card>
+  );
+}
+
 export default function Settings() {
   usePageTitle('Paramètres');
   const { user, logout } = useAuth();
@@ -834,7 +1132,10 @@ export default function Settings() {
           </TabsList>
 
           {/* ── Profile tab ────────────────────────────────────────────────── */}
-          <TabsContent value="profile">
+          <TabsContent value="profile" className="space-y-4">
+            <Card className="p-4 sm:p-6">
+              <MyStats />
+            </Card>
             <Card className="p-6">
               {profileLoading2 ? (
                 <div className="space-y-3">
@@ -1147,6 +1448,8 @@ export default function Settings() {
           {/* Data Management Tab - Import & Pay Rates */}
           <TabsContent value="data" className="space-y-6">
             <ImportCard />
+            <NpsImportCard />
+            <BringgImportCard />
 
             {/* Unified pay rates table */}
             <Card className="p-6 space-y-4">

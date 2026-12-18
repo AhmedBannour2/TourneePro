@@ -172,3 +172,45 @@ Reported symptom: the Actualiser button on Tours (Garonor + Alfortville sync) us
 - Whether the source sheets are being filled in at all during Sept 1–8 (needs checking once Boulanger populates a day's sheet — the current empty-column state blocks further diagnosis).
 
 **Next step:** once the Garonor/Alfortville sheets are actually filled in for a given day (Société column populated with STP entries), re-run Actualiser and check: (a) does it now correctly pick up the rows, confirming this was purely a data-timing issue; or (b) does it still return zero/error even with a filled sheet, which would point to a real regression (e.g. token scope, sheet permission change, or a parser edge case not caught by this pass). Resume by re-fetching the live grids the same way as this session did (Sheets API `values.get` with the stored `sheets.url_1`/`sheets.url_2`) and re-running the parser logic against them.
+
+## Customer Satisfaction (NPS) — added Dec 2026
+
+Module `backend/src/nps/` + dashboard section `frontend/src/components/dashboard/NpsSection.tsx`.
+
+- **Rankings** (`POST /nps/sync`, also fired after Tours → Actualiser): reads the **"NPS Prévisionnel"** tab of both
+  Boulanger workbooks (same `sheets.url_1`/`url_2` as the tour sync; platform from the spreadsheet title). Stored per
+  day in `nps_rankings` (snapshot = the tab's "Mise à jour le" date). Garonor blocks have Score final / Bringg / NPS /
+  taux de réponse; Alfortville blocks have NPS + %détracteurs/neutres/promoteurs — columns are matched by header text.
+- **Customer answers** (`POST /nps/import`, Settings → Données → Réponses NPS clients): Alfortville monthly
+  `… NPS F166.xlsx` (sheet "NPS Satisfaction", STP rows only) and Garonor "Mes réponses NPS" **PDF** (already STP-only,
+  parsed with `pdfjs-dist@3` from text positions). Stored in `nps_responses`; a fingerprint makes re-imports idempotent.
+- **Driver ranking**: each answer is credited to the crew actually assigned in TourneePro (`nps-matching.ts`): by tour
+  number + date when the answer has one (Alfortville), else by date + fuzzy first names + tour type (Garonor PDF, also
+  tries the day before). Unmatched answers keep Boulanger's names ("nom Boulanger"). People Boulanger names who are missing from
+  our assignment are credited automatically (`resolveNamedPeople`): only to complete a one-person crew, only if exactly
+  one employee matches the name (tolerant spelling, `sameName`: Bahri = Behri) and that employee was not on another
+  tour that day — otherwise the name is ignored rather than guessed. No manual "équipes à vérifier" list.
+- **Bringg ratings**: the two "Monitoring Satis Bringg F164/F166" **Google Sheets** only show the current day, so
+  `NpsScheduler` reads them by itself every hour 14:00–19:00 (Europe/Paris) — never depend on someone
+  clicking. Links in SystemConfig `bringg.url_1`/`url_2` (Settings → Intégrations, "Lire maintenant" = `POST
+  /nps/bringg/sync`); same Google account as the tour sync. `POST /nps/sync` (Actualiser NPS) also reads them.
+  Manual .xlsx upload (`POST /nps/bringg`, Settings → Données) stays as a backup. A rating counts even if the tour
+  isn't in TourneePro (credited by name). No doubles: ratings are upserted by Bringg order id, tours by
+  platform+day+tour, and each read drops that day's tours no longer in the sheet (corrected tour numbers). STP tours of the day ("Plan du jour", clients per tour) go to
+  `bringg_tours`, each 1-5 rating to `bringg_ratings` (unique per Bringg order id). Linked to our crew by tour number,
+  but only if Boulanger's names are on that tour, else by names (`matchTourCheckingNames`: Bringg 504 vs our 503).
+- **Driver score**: every NPS answer and Bringg rating is one "avis": content (NPS 9-10 / Bringg 5), neutre (7-8 / 4),
+  détracteur (0-6 / 1-3). Satisfaction = % contents − % détracteurs, pulled toward the month value with 5 virtual avis;
+  score = 80 % satisfaction + 20 % number of avis. Bringg response rate is shown in details only (too noisy on small
+  tours to be scored — a 3/4 tour once topped the ranking).
+- **Driver profile**: clicking a name in the driver ranking opens a popup (`DriverProfile` in NpsSection) with rank,
+  avis, comments, Bringg notes and the month's work totals from `GET /nps/driver/:employeeId?month=YYYY-MM` (assignments +
+  tour confirmations: delivered / absent / D3E). Drivers known only by Boulanger's name get no work section.
+- **Employees see it too**: `GET /nps/team` (any role, incl. EMPLOYEE) gives the month NPS, Bringg average and the
+  driver ranking with the caller's own line marked (names, avis counts, scores) and the month's best comments (9-10
+  with a comment, "Ce que disent les clients"; never the bad ones). Shown on the employee home (`TeamRanking.tsx` in `EmployeeDashboard`, in place of the old 30-day history). No month
+  = current month, or the previous one while the current has no avis. `/nps/summary` and `/nps/driver` stay admin-only.
+  Each driver also sees their own full stats (same content as the admin popup, incl. their customers' comments) at the
+  top of Paramètres → Mon profil: `MyStats` (NpsSection) from `GET /nps/me` (own employee only).
+- `GET /nps/summary?month=YYYY-MM` feeds the dashboard. F164 = Garonor (platform code `GARONOR`), F166 = Alfortville.
+- Parser tests: `src/nps/nps-parsers.spec.ts`. Do not type `pdfjs-dist` via its own d.ts — it blows ts-jest's heap.

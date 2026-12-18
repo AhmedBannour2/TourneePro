@@ -94,6 +94,15 @@ export class GoogleSheetsController {
     return this.googleSheetsService.saveSheetUrls(dto.url1, dto.url2);
   }
 
+  @Patch('settings/google/bringg-sheets')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Save the two Monitoring Bringg Google Sheet URLs (F164, F166)' })
+  saveBringgUrls(@Body() dto: SaveSheetUrlsDto) {
+    return this.googleSheetsService.saveBringgUrls(dto.url1, dto.url2);
+  }
+
   // ── Sync ───────────────────────────────────────────────────────────────────
 
   @Post('settings/google/sync')

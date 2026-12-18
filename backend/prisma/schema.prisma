@@ -131,22 +131,22 @@ model User {
   id           String   @id @default(uuid())
   email        String   @unique
   passwordHash String   @map("password_hash")
-  role         String   // e.g., 'admin', 'dispatcher', 'employee'
+  role         String // e.g., 'admin', 'dispatcher', 'employee'
   createdAt    DateTime @default(now()) @map("created_at")
 
-  auditEvents              AuditEvent[]
+  auditEvents                     AuditEvent[]
   employee                        Employee?
   repairLogs                      TruckRepairLog[]
   uploadedDocuments               EmployeeDocument[]
   updatedPayRates                 EmployeePayRate[]
-  overriddenWorkedDays            WorkedDay[]        @relation("WorkedDayOverride")
+  overriddenWorkedDays            WorkedDay[]               @relation("WorkedDayOverride")
   addedExpressMissions            ExpressMission[]
-  createdExpressDeliveries        ExpressDelivery[]  @relation("ExpressDeliveryCreator")
+  createdExpressDeliveries        ExpressDelivery[]         @relation("ExpressDeliveryCreator")
   updatedGlobalPayRates           GlobalPayRate[]
   updatedPlatformPayRates         PlatformPayRate[]
   updatedEmployeePlatformPayRates EmployeePlatformPayRate[]
-  requestedInspections            TruckInspection[]  @relation("InspectionRequester")
-  acknowledgedInspections         TruckInspection[]  @relation("InspectionAcknowledger")
+  requestedInspections            TruckInspection[]         @relation("InspectionRequester")
+  acknowledgedInspections         TruckInspection[]         @relation("InspectionAcknowledger")
   uploadedTruckDocuments          TruckDocument[]
   notifications                   Notification[]
   deviceTokens                    DeviceToken[]
@@ -168,11 +168,11 @@ model Employee {
   userId             String?  @unique @map("user_id")
   responsibleTruckId String?  @unique @map("responsible_truck_id")
 
-  user                   User?     @relation(fields: [userId], references: [id])
-  responsibleTruck       Truck?    @relation("EmployeeResponsibleTruck", fields: [responsibleTruckId], references: [id])
-  asResponsibleFor       Truck?    @relation("TruckResponsibleEmployee")
-  assignmentsAsChauffeur Assignment[] @relation("ChauffeurAssignments")
-  assignmentsAsAide      Assignment[] @relation("AideAssignments")
+  user                   User?                     @relation(fields: [userId], references: [id])
+  responsibleTruck       Truck?                    @relation("EmployeeResponsibleTruck", fields: [responsibleTruckId], references: [id])
+  asResponsibleFor       Truck?                    @relation("TruckResponsibleEmployee")
+  assignmentsAsChauffeur Assignment[]              @relation("ChauffeurAssignments")
+  assignmentsAsAide      Assignment[]              @relation("AideAssignments")
   expressAssignments     ExpressAssignment[]
   workedDays             WorkedDay[]
   documents              EmployeeDocument[]
@@ -188,18 +188,18 @@ model Truck {
   id                    String   @id @default(uuid())
   immatriculation       String   @unique
   isAvailable           Boolean  @default(true) @map("is_available")
-  status                String   @default("available")  // available | unavailable | in_repair
+  status                String   @default("available") // available | unavailable | in_repair
   notes                 String?
   createdAt             DateTime @default(now()) @map("created_at")
   responsibleEmployeeId String?  @unique @map("responsible_employee_id")
 
-  responsibleEmployee   Employee? @relation("TruckResponsibleEmployee", fields: [responsibleEmployeeId], references: [id])
-  assignedAsResponsible Employee? @relation("EmployeeResponsibleTruck")
-  assignments         Assignment[]
-  assignmentHistory   TruckAssignmentHistory[]
-  repairLogs          TruckRepairLog[]
-  inspections         TruckInspection[]
-  documents           TruckDocument[]
+  responsibleEmployee   Employee?                @relation("TruckResponsibleEmployee", fields: [responsibleEmployeeId], references: [id])
+  assignedAsResponsible Employee?                @relation("EmployeeResponsibleTruck")
+  assignments           Assignment[]
+  assignmentHistory     TruckAssignmentHistory[]
+  repairLogs            TruckRepairLog[]
+  inspections           TruckInspection[]
+  documents             TruckDocument[]
 
   @@map("trucks")
 }
@@ -233,34 +233,38 @@ model Platform {
   tours            Tour[]
   payRate          PlatformPayRate?
   employeePayRates EmployeePlatformPayRate[]
+  npsRankings      NpsRanking[]
+  npsResponses     NpsResponse[]
+  bringgTours      BringgTour[]
+  bringgRatings    BringgRating[]
 
   @@map("platforms")
 }
 
 model Tour {
-  id             String   @id @default(uuid())
-  tourCode       String   @map("tour_code")         // e.g. "804", "702"
-  tourType       String?  @map("tour_type")          // Standard, GV, Mono, Install, Spéciale
-  date           DateTime
-  platformId     String   @map("platform_id")
-  status         String   @default("imported")       // imported, assigned, notified, completed, conflict, cancelled
-  importBatchId  String?  @map("import_batch_id")
+  id              String   @id @default(uuid())
+  tourCode        String   @map("tour_code") // e.g. "804", "702"
+  tourType        String?  @map("tour_type") // Standard, GV, Mono, Install, Spéciale
+  date            DateTime
+  platformId      String   @map("platform_id")
+  status          String   @default("imported") // imported, assigned, notified, completed, conflict, cancelled
+  importBatchId   String?  @map("import_batch_id")
   // Boulanger operational data from Excel
-  horaire        String?                              // Pickup time e.g. "7:30", "8:00"
-  quai           String?                              // Dock number e.g. "54", "Qretour"
-  nbColis        Int?     @map("nb_colis")            // Number of parcels
-  prestataire    String?                              // Company name as-is e.g. "STP_GV 1"
-  immatriculation String?                             // Truck plate from Boulanger file (may differ from STP's own truck)
-  createdAt      DateTime @default(now()) @map("created_at")
+  horaire         String? // Pickup time e.g. "7:30", "8:00"
+  quai            String? // Dock number e.g. "54", "Qretour"
+  nbColis         Int?     @map("nb_colis") // Number of parcels
+  prestataire     String? // Company name as-is e.g. "STP_GV 1"
+  immatriculation String? // Truck plate from Boulanger file (may differ from STP's own truck)
+  createdAt       DateTime @default(now()) @map("created_at")
 
   confirmationStatus ConfirmationStatus @default(UNCONFIRMED) @map("confirmation_status")
   source             TourSource         @default(IMPORT)
 
-  platform     Platform          @relation(fields: [platformId], references: [id])
-  importBatch  ImportBatch?      @relation(fields: [importBatchId], references: [id])
-  assignments  Assignment[]
-  workedDays   WorkedDay[]
-  confirmation TourConfirmation?
+  platform           Platform                @relation(fields: [platformId], references: [id])
+  importBatch        ImportBatch?            @relation(fields: [importBatchId], references: [id])
+  assignments        Assignment[]
+  workedDays         WorkedDay[]
+  confirmation       TourConfirmation?
   confirmationPhotos TourConfirmationPhoto[]
 
   @@unique([tourCode, date, platformId], name: "tour_unique_per_day")
@@ -301,11 +305,11 @@ model ImportRow {
 }
 
 model Assignment {
-  id          String    @id @default(uuid())
-  tourId      String    @map("tour_id")
-  chauffeurId String?   @map("chauffeur_id")
-  aideId      String?   @map("aide_id")
-  truckId     String?   @map("truck_id")
+  id              String    @id @default(uuid())
+  tourId          String    @map("tour_id")
+  chauffeurId     String?   @map("chauffeur_id")
+  aideId          String?   @map("aide_id")
+  truckId         String?   @map("truck_id")
   assignedAt      DateTime  @default(now()) @map("assigned_at")
   updatedAt       DateTime? @updatedAt @map("updated_at")
   chauffeurSeenAt DateTime? @map("chauffeur_seen_at")
@@ -373,10 +377,10 @@ model ExpressAssignment {
 }
 
 model ExpressDeliveryPhoto {
-  id                String          @id @default(uuid())
-  expressDeliveryId String          @map("express_delivery_id")
+  id                String   @id @default(uuid())
+  expressDeliveryId String   @map("express_delivery_id")
   url               String
-  uploadedAt        DateTime        @default(now()) @map("uploaded_at")
+  uploadedAt        DateTime @default(now()) @map("uploaded_at")
 
   expressDelivery ExpressDelivery @relation(fields: [expressDeliveryId], references: [id], onDelete: Cascade)
 
@@ -483,7 +487,7 @@ model WorkedDay {
   employeeId   String          @map("employee_id")
   tourId       String?         @map("tour_id")
   date         DateTime        @db.Date
-  tourType     TourType?       @map("tour_type")  // null for express-only days
+  tourType     TourType?       @map("tour_type") // null for express-only days
   employeeRole EmployeeRole    @map("employee_role")
   basePay      Float           @map("base_pay")
   overridePay  Float?          @map("override_pay")
@@ -495,9 +499,9 @@ model WorkedDay {
   overrideAt   DateTime?       @map("override_at")
   createdAt    DateTime        @default(now()) @map("created_at")
 
-  employee        Employee        @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  tour            Tour?           @relation(fields: [tourId], references: [id])
-  overrideBy      User?           @relation("WorkedDayOverride", fields: [overrideById], references: [id])
+  employee        Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  tour            Tour?            @relation(fields: [tourId], references: [id])
+  overrideBy      User?            @relation("WorkedDayOverride", fields: [overrideById], references: [id])
   expressMissions ExpressMission[]
 
   @@index([employeeId])
@@ -524,7 +528,7 @@ model ExpressMission {
 
 model AuditEvent {
   id         String   @id @default(uuid())
-  action     String   // e.g., 'import_committed', 'assignment_created', 'tour_updated'
+  action     String // e.g., 'import_committed', 'assignment_created', 'tour_updated'
   entityType String   @map("entity_type") // e.g., 'tour', 'assignment', 'import_batch'
   entityId   String   @map("entity_id")
   userId     String?  @map("user_id")
@@ -541,7 +545,7 @@ model AuditEvent {
 model TruckAssignmentHistory {
   id            String   @id @default(uuid())
   truckId       String   @map("truck_id")
-  tourId        String   @map("tour_id")      // snapshot — no FK so deleting a tour doesn't cascade
+  tourId        String   @map("tour_id") // snapshot — no FK so deleting a tour doesn't cascade
   tourCode      String   @map("tour_code")
   date          DateTime
   chauffeurName String?  @map("chauffeur_name")
@@ -560,7 +564,7 @@ model TruckRepairLog {
   id          String   @id @default(uuid())
   truckId     String   @map("truck_id")
   date        DateTime @db.Date
-  type        String   // OIL_CHANGE | REPAIR | BREAKDOWN | INSPECTION | OTHER
+  type        String // OIL_CHANGE | REPAIR | BREAKDOWN | INSPECTION | OTHER
   description String
   cost        Float?
   createdById String?  @map("created_by_id")
@@ -579,7 +583,7 @@ model EmployeeDocument {
   employeeId   String   @map("employee_id")
   fileName     String   @map("file_name")
   originalName String   @map("original_name")
-  fileType     String   @map("file_type")  // ID | PASSPORT | CV | OTHER
+  fileType     String   @map("file_type") // ID | PASSPORT | CV | OTHER
   filePath     String   @map("file_path")
   mimeType     String   @map("mime_type")
   uploadedAt   DateTime @default(now()) @map("uploaded_at")
@@ -593,24 +597,24 @@ model EmployeeDocument {
 }
 
 model TruckInspection {
-  id              String           @id @default(uuid())
-  truckId         String           @map("truck_id")
-  assignedToId    String           @map("assigned_to_id")
-  scheduledDate   DateTime         @map("scheduled_date")
-  status          InspectionStatus @default(PENDING)
-  requestedById   String?          @map("requested_by_id")
-  submittedAt     DateTime?        @map("submitted_at")
-  acknowledgedAt  DateTime?        @map("acknowledged_at")
-  acknowledgedById String?         @map("acknowledged_by_id")
-  generalComment  String?          @map("general_comment")
-  photos          String[]         @default([])
-  createdAt       DateTime         @default(now()) @map("created_at")
+  id               String           @id @default(uuid())
+  truckId          String           @map("truck_id")
+  assignedToId     String           @map("assigned_to_id")
+  scheduledDate    DateTime         @map("scheduled_date")
+  status           InspectionStatus @default(PENDING)
+  requestedById    String?          @map("requested_by_id")
+  submittedAt      DateTime?        @map("submitted_at")
+  acknowledgedAt   DateTime?        @map("acknowledged_at")
+  acknowledgedById String?          @map("acknowledged_by_id")
+  generalComment   String?          @map("general_comment")
+  photos           String[]         @default([])
+  createdAt        DateTime         @default(now()) @map("created_at")
 
-  truck           Truck            @relation(fields: [truckId], references: [id], onDelete: Cascade)
-  assignedTo      Employee         @relation(fields: [assignedToId], references: [id])
-  requestedBy     User?            @relation("InspectionRequester", fields: [requestedById], references: [id])
-  acknowledgedBy  User?            @relation("InspectionAcknowledger", fields: [acknowledgedById], references: [id])
-  items           TruckInspectionItem[]
+  truck          Truck                 @relation(fields: [truckId], references: [id], onDelete: Cascade)
+  assignedTo     Employee              @relation(fields: [assignedToId], references: [id])
+  requestedBy    User?                 @relation("InspectionRequester", fields: [requestedById], references: [id])
+  acknowledgedBy User?                 @relation("InspectionAcknowledger", fields: [acknowledgedById], references: [id])
+  items          TruckInspectionItem[]
 
   @@index([truckId])
   @@index([assignedToId])
@@ -619,8 +623,8 @@ model TruckInspection {
 }
 
 model TruckInspectionItem {
-  id           String              @id @default(uuid())
-  inspectionId String              @map("inspection_id")
+  id           String               @id @default(uuid())
+  inspectionId String               @map("inspection_id")
   item         InspectionItemName
   status       InspectionItemStatus
   comment      String?
@@ -629,4 +633,100 @@ model TruckInspectionItem {
 
   @@index([inspectionId])
   @@map("truck_inspection_items")
+}
+
+// ── Customer satisfaction (Boulanger NPS) ─────────────────────────────────────
+
+// One row per company per group, per daily snapshot of the "NPS Prévisionnel" tab
+// in the Boulanger tour workbooks. Kept per day so STP's rank can be followed over time.
+model NpsRanking {
+  id               String   @id @default(uuid())
+  platformId       String   @map("platform_id")
+  snapshotDate     DateTime @map("snapshot_date") @db.Date // "Mise à jour le" date of the tab
+  group            String // Standard, GV, Instal, Mono, SPC
+  rank             Int
+  prestataire      String // Company label as-is, e.g. "STP_SPC"
+  isStp            Boolean  @default(false) @map("is_stp")
+  scoreFinal       Float?   @map("score_final")
+  nonDeliveredRate Float?   @map("non_delivered_rate")
+  bringgRating     Float?   @map("bringg_rating")
+  npsScore         Float?   @map("nps_score")
+  responseRate     Float?   @map("response_rate")
+  orderCount       Int?     @map("order_count")
+  detractorPct     Float?   @map("detractor_pct")
+  neutralPct       Float?   @map("neutral_pct")
+  promoterPct      Float?   @map("promoter_pct")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  platform Platform @relation(fields: [platformId], references: [id])
+
+  @@unique([platformId, snapshotDate, group, prestataire], name: "nps_ranking_unique")
+  @@index([platformId, snapshotDate])
+  @@map("nps_rankings")
+}
+
+// One customer answer for an STP tour (from the monthly NPS file or the "Mes réponses" export).
+model NpsResponse {
+  id           String   @id @default(uuid())
+  platformId   String   @map("platform_id")
+  date         DateTime @db.Date
+  tourCode     String?  @map("tour_code")
+  prestataire  String // e.g. "STP", "STP-SPC", "STP_Mono"
+  category     String // Standard, GV, Instal, Mono, SPC
+  driver1      String?  @map("driver_1")
+  driver2      String?  @map("driver_2")
+  npsScore     Int      @map("nps_score") // 0-10
+  satisfaction Int? // 1-5 when the source has it
+  comment      String?
+  tags         String?
+  source       String // "xlsx" | "pdf"
+  fingerprint  String   @unique // makes re-importing the same file idempotent
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  platform Platform @relation(fields: [platformId], references: [id])
+
+  @@index([platformId, date])
+  @@index([date])
+  @@map("nps_responses")
+}
+
+// ── Bringg delivery ratings (daily "Monitoring Satis Bringg" files) ─────────────
+
+// One STP tour of one day as Boulanger planned it ("Plan du jour"), with how many clients it
+// delivered — the denominator of the Bringg response rate.
+model BringgTour {
+  id          String   @id @default(uuid())
+  platformId  String   @map("platform_id")
+  date        DateTime @db.Date
+  tourCode    String   @map("tour_code")
+  prestataire String // e.g. "STP_SPC 1"
+  category    String // Standard, GV, Instal, Mono, SPC
+  driver1     String?  @map("driver_1")
+  driver2     String?  @map("driver_2")
+  clientCount Int      @default(0) @map("client_count")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  platform Platform @relation(fields: [platformId], references: [id])
+
+  @@unique([platformId, date, tourCode], name: "bringg_tour_unique")
+  @@index([date])
+  @@map("bringg_tours")
+}
+
+// One 1-5 rating a customer gave an STP delivery in Bringg.
+model BringgRating {
+  id         String   @id @default(uuid())
+  platformId String   @map("platform_id")
+  externalId String   @map("external_id") // Bringg task/order id
+  date       DateTime @db.Date
+  tourCode   String   @map("tour_code")
+  rating     Int
+  reasons    String?
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  platform Platform @relation(fields: [platformId], references: [id])
+
+  @@unique([platformId, externalId], name: "bringg_rating_unique")
+  @@index([platformId, date, tourCode])
+  @@map("bringg_ratings")
 }
