@@ -7,7 +7,7 @@ import { z } from 'zod';
 import {
   User, Lock, FileText, Upload, Download, Trash2,
   Loader2, CheckCircle, AlertCircle, Phone, MapPin, Mail, Info,
-  Link, RefreshCw, CheckCircle2, Unlink, FileSpreadsheet, Megaphone,
+  Link, RefreshCw, CheckCircle2, Unlink, FileSpreadsheet,
 } from 'lucide-react';
 import { api, API_URL } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
@@ -364,116 +364,6 @@ function GoogleSheetsCard() {
           </Button>
         </div>
       </div>
-    </Card>
-  );
-}
-
-// ── Announcement Card: ranking (NPS) in test phase ───────────────────────────
-
-function AnnouncementCard() {
-  const queryClient = useQueryClient();
-  const [testTo, setTestTo] = useState('');
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [msg, setMsg] = useState({ ok: false, msg: '' });
-  const apiError = (err: unknown) =>
-    (err as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Erreur.';
-
-  const { data: info } = useQuery<{ subject: string; recipients: number; sentAt: string | null }>({
-    queryKey: ['announce-nps'],
-    queryFn: () => api.get('/settings/mail/announce/nps').then((r) => r.data),
-  });
-
-  const testMutation = useMutation({
-    mutationFn: () => api.post('/settings/mail/announce/nps/test', { to: testTo.trim() }),
-    onSuccess: () => setMsg({ ok: true, msg: `Email de test envoyé à ${testTo.trim()}. Vérifiez la boîte (et les spams).` }),
-    onError: (err: unknown) => setMsg({ ok: false, msg: apiError(err) }),
-  });
-
-  const sendMutation = useMutation({
-    mutationFn: () =>
-      api
-        .post<{ sent: number; failed: string[] }>('/settings/mail/announce/nps/send', {
-          confirm: true,
-          again: !!info?.sentAt,
-        })
-        .then((r) => r.data),
-    onSuccess: (d) => {
-      setConfirmOpen(false);
-      queryClient.invalidateQueries({ queryKey: ['announce-nps'] });
-      setMsg({
-        ok: d.failed.length === 0,
-        msg: `Envoyé à ${d.sent} employé${d.sent > 1 ? 's' : ''}.${d.failed.length ? ` Échec : ${d.failed.join(', ')}` : ''}`,
-      });
-    },
-    onError: (err: unknown) => {
-      setConfirmOpen(false);
-      setMsg({ ok: false, msg: apiError(err) });
-    },
-  });
-
-  return (
-    <Card className="p-4 sm:p-6 space-y-3">
-      <h2 className="font-semibold text-gray-800 text-sm sm:text-base flex items-center gap-2">
-        <Megaphone className="w-4 h-4 text-gray-500" /> Annonce : classement livreurs (phase de test)
-      </h2>
-      <p className="text-xs text-gray-500">
-        Email « {info?.subject ?? '…'} » envoyé depuis l'adresse noreply. Envoyez-vous d'abord un test, puis
-        envoyez-le aux {info?.recipients ?? '…'} employés actifs qui ont un compte.
-      </p>
-      {info?.sentAt && (
-        <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1.5">
-          Déjà envoyée le {new Date(info.sentAt).toLocaleString('fr-FR')}.
-        </p>
-      )}
-      <div className="flex flex-col sm:flex-row gap-2">
-        <Input
-          type="email"
-          placeholder="votre@email.com"
-          value={testTo}
-          onChange={(e) => setTestTo(e.target.value)}
-          className="text-xs sm:max-w-xs"
-        />
-        <Button
-          size="sm"
-          variant="outline"
-          className="text-xs"
-          disabled={!/^\S+@\S+\.\S+$/.test(testTo.trim()) || testMutation.isPending}
-          onClick={() => { setMsg({ ok: false, msg: '' }); testMutation.mutate(); }}
-        >
-          {testMutation.isPending ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-          M'envoyer un test
-        </Button>
-      </div>
-      <Feedback ok={msg.ok} msg={msg.msg} />
-      <Button
-        size="sm"
-        className="w-full sm:w-auto text-xs"
-        disabled={!info?.recipients || sendMutation.isPending}
-        onClick={() => setConfirmOpen(true)}
-      >
-        {info?.sentAt ? 'Renvoyer' : 'Envoyer'} aux {info?.recipients ?? '…'} employés
-      </Button>
-
-      <Dialog open={confirmOpen} onOpenChange={(o) => !sendMutation.isPending && setConfirmOpen(o)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Envoyer l'annonce ?</DialogTitle>
-          </DialogHeader>
-          <p className="text-sm text-gray-600">
-            {info?.recipients} employés vont recevoir l'email « {info?.subject} ». Un email ne peut pas être
-            annulé une fois envoyé.
-            {info?.sentAt && ' Attention : elle a déjà été envoyée une fois.'}
-          </p>
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setConfirmOpen(false)} disabled={sendMutation.isPending}>
-              Annuler
-            </Button>
-            <Button onClick={() => sendMutation.mutate()} disabled={sendMutation.isPending}>
-              {sendMutation.isPending ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Envoi…</> : 'Envoyer'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </Card>
   );
 }
@@ -1553,7 +1443,6 @@ export default function Settings() {
           <TabsContent value="integrations" className="space-y-6">
             <GoogleSheetsCard />
             <MailConfigCard />
-            <AnnouncementCard />
           </TabsContent>
 
           {/* Data Management Tab - Import & Pay Rates */}

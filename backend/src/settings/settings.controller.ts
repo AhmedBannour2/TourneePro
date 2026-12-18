@@ -20,7 +20,6 @@ import { DocumentExpirySchedulerService } from '../trucks/document-expiry-schedu
 import { UpsertGlobalPayRatesDto } from './dto/upsert-global-pay-rates.dto';
 import { UpsertPlatformPayRatesDto } from './dto/upsert-platform-pay-rates.dto';
 import { MailConfigDto } from './dto/mail-config.dto';
-import { AnnouncementSendDto, AnnouncementTestDto } from './dto/announcement.dto';
 
 @ApiTags('settings')
 @ApiBearerAuth()
@@ -70,60 +69,6 @@ export class SettingsController {
   @ApiOperation({ summary: 'Save mail configuration' })
   saveMailConfig(@Body() dto: MailConfigDto) {
     return this.settingsService.saveMailConfig(dto);
-  }
-
-  @Get('mail/announce/nps')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN)
-  @ApiOperation({
-    summary: 'Ranking announcement: subject, recipients and whether it was already sent',
-  })
-  async npsAnnouncementInfo() {
-    const recipients = await this.settingsService.getAnnouncementRecipients();
-    return {
-      subject: this.mailService.npsAnnouncementSubject,
-      recipients: recipients.length,
-      sentAt: await this.settingsService.getAnnouncementSentAt(),
-    };
-  }
-
-  @Post('mail/announce/nps/test')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN)
-  @ApiOperation({ summary: 'Send the ranking announcement to one address, to check it' })
-  async npsAnnouncementTest(@Body() dto: AnnouncementTestDto) {
-    try {
-      await this.mailService.sendNpsAnnouncement(dto.to, null);
-      return { sent: true, to: dto.to };
-    } catch (err) {
-      throw new HttpException((err as Error).message, HttpStatus.BAD_GATEWAY);
-    }
-  }
-
-  @Post('mail/announce/nps/send')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN)
-  @ApiOperation({ summary: 'Send the ranking announcement to every active employee (once)' })
-  async npsAnnouncementSend(@Body() dto: AnnouncementSendDto) {
-    if (!dto.confirm) throw new HttpException('Confirmation requise', HttpStatus.BAD_REQUEST);
-    if ((await this.settingsService.getAnnouncementSentAt()) && !dto.again) {
-      throw new HttpException('Annonce déjà envoyée', HttpStatus.CONFLICT);
-    }
-    const recipients = await this.settingsService.getAnnouncementRecipients();
-    const failed: string[] = [];
-    let sent = 0;
-    for (const r of recipients) {
-      try {
-        await this.mailService.sendNpsAnnouncement(r.email, r.firstName);
-        sent++;
-      } catch {
-        failed.push(r.email);
-      }
-      // Resend allows a few requests per second: stay well under it.
-      await new Promise((res) => setTimeout(res, 600));
-    }
-    if (sent > 0) await this.settingsService.markAnnouncementSent();
-    return { sent, failed };
   }
 
   @Post('mail/test')
