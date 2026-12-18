@@ -162,4 +162,29 @@ export class SettingsService {
   async getTestRecipient(): Promise<string | null> {
     return await this.systemConfig.get(MAIL_KEYS.testRecipient);
   }
+
+  // ── NPS ranking announcement ───────────────────────────────────────────────
+
+  /** Active employees who have a login: they get the announcement. */
+  async getAnnouncementRecipients() {
+    const employees = await this.prisma.employee.findMany({
+      where: { isActive: true, user: { isNot: null } },
+      select: { firstName: true, name: true, user: { select: { email: true } } },
+      orderBy: { name: 'asc' },
+    });
+    return employees
+      .filter((e) => e.user?.email && !/@(localhost|stp\.fr)/i.test(e.user.email))
+      .map((e) => ({
+        email: e.user!.email,
+        firstName: e.firstName || e.name.split(' ')[0] || null,
+      }));
+  }
+
+  getAnnouncementSentAt() {
+    return this.systemConfig.get('announce.nps.sent_at');
+  }
+
+  markAnnouncementSent() {
+    return this.systemConfig.set('announce.nps.sent_at', new Date().toISOString());
+  }
 }
